@@ -1,0 +1,1031 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>venzyAm — Official Dashboard</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700;800;900&family=JetBrains+Mono:wght@600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #e8e6df;
+    --dot: #c9c6bc;
+    --surface: #f3f1ea;
+    --surface-2: #e2e0d8;
+    --ink: #121410;
+    --green: #7bd89a;
+    --green-2: #4aa873;
+    --yellow: #f0c93f;
+    --pink: #ff6b8b;
+    --muted: #55584f;
+    --dark: #141813;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Inter', sans-serif; }
+
+  html, body {
+    background-color: var(--bg);
+    background-image: radial-gradient(var(--dot) 1.4px, transparent 1.4px);
+    background-size: 18px 18px;
+    color: var(--ink);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  body { display: flex; justify-content: center; padding-bottom: 110px; }
+
+  /* SPLASH */
+  #splash {
+    position: fixed; inset: 0; background-color: #cfcdc4; z-index: 9999;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 22px;
+    transition: opacity .45s ease, visibility .45s ease;
+  }
+  #splash.hidden { opacity: 0; visibility: hidden; pointer-events: none; }
+  .splash-logo {
+    display: flex; align-items: center; gap: 8px; background: var(--surface);
+    border: 3.5px solid var(--ink); border-radius: 16px; padding: 10px 16px;
+    box-shadow: 6px 6px 0 var(--ink); font-weight: 900; font-size: 28px; letter-spacing: -0.8px;
+  }
+  .splash-logo .badge {
+    background: var(--green); border: 3px solid var(--ink); border-radius: 10px;
+    padding: 2px 10px; font-size: 22px; font-weight: 900;
+  }
+  .splash-bar {
+    width: 240px; height: 20px; background: var(--surface); border: 3.5px solid var(--ink);
+    border-radius: 999px; box-shadow: 4px 4px 0 var(--ink); overflow: hidden; padding: 2px;
+  }
+  .splash-fill {
+    height: 100%; width: 0%; background: var(--green); border-radius: 999px;
+    border: 2px solid var(--ink); transition: width .15s linear;
+  }
+  .splash-text {
+    background: var(--green); border: 3px solid var(--ink); border-radius: 999px;
+    padding: 8px 22px; font-family: 'JetBrains Mono', monospace; font-weight: 700;
+    font-size: 13px; letter-spacing: 2px; box-shadow: 3px 3px 0 var(--ink);
+  }
+
+  /* FIREWORKS */
+  #fireworksCanvas {
+    position: fixed; inset: 0; width: 100%; height: 100%;
+    pointer-events: none; z-index: 2;
+  }
+
+  .mobile-shell { width: 100%; max-width: 430px; position: relative; z-index: 5; }
+
+  /* TOPBAR */
+  .topbar {
+    display: flex; align-items: center; gap: 12px; padding: 14px 16px;
+    background: var(--surface); border-bottom: 3px solid var(--ink);
+    position: sticky; top: 0; z-index: 40;
+  }
+  .menu-btn {
+    width: 46px; height: 46px; border: 3px solid var(--ink); border-radius: 12px;
+    background: var(--surface); color: var(--ink); display: flex; align-items: center;
+    justify-content: center; box-shadow: 3px 3px 0 var(--ink); cursor: pointer;
+  }
+  .menu-btn svg { width: 22px; height: 22px; stroke: var(--ink); stroke-width: 2.6; }
+  .brand { display: flex; align-items: center; gap: 8px; font-weight: 800; font-size: 20px; letter-spacing: -0.4px; }
+  .brand-badge {
+    background: var(--green); color: var(--ink); padding: 4px 10px; border-radius: 8px;
+    font-size: 13px; font-weight: 800; border: 2.5px solid var(--ink);
+  }
+  .status-dot {
+    margin-left: auto; width: 16px; height: 16px; border-radius: 50%;
+    background: #22b45a; border: 2.5px solid var(--ink);
+  }
+
+  /* CONTAINER */
+  .container { padding: 18px 16px 30px; }
+  .page { display: none; }
+  .page.active { display: block; }
+
+  /* PILL */
+  .status-pill {
+    display: inline-flex; align-items: center; gap: 8px; background: var(--yellow);
+    border: 3px solid var(--ink); border-radius: 999px; padding: 8px 16px;
+    font-family: 'JetBrains Mono', monospace; font-weight: 700; font-size: 12px;
+    letter-spacing: 1.2px; box-shadow: 4px 4px 0 var(--ink); margin-bottom: 16px;
+  }
+  .status-pill .dot {
+    width: 10px; height: 10px; border-radius: 50%; background: #1e9e4a; border: 2px solid var(--ink);
+  }
+
+  /* GREETING */
+  .greeting {
+    display: inline-block; background: var(--green); border: 3px solid var(--ink);
+    border-radius: 16px; padding: 10px 18px; font-size: 26px; font-weight: 900;
+    letter-spacing: -0.8px; box-shadow: 4px 4px 0 var(--ink); margin-bottom: 14px;
+    position: relative; z-index: 10;
+  }
+  .subtitle {
+    font-size: 15px; font-weight: 500; color: var(--muted); line-height: 1.45;
+    margin-bottom: 18px; position: relative; z-index: 10;
+  }
+  .subtitle b { color: var(--ink); font-weight: 800; }
+
+  /* CLOCK */
+  .clock-row { display: flex; gap: 10px; margin-bottom: 20px; position: relative; z-index: 10; }
+  .clock-card {
+    flex: 1; background: var(--surface-2); border: 3px solid var(--ink);
+    border-radius: 16px; padding: 14px; box-shadow: 4px 4px 0 var(--ink);
+  }
+  .clock-label {
+    font-family: 'JetBrains Mono', monospace; font-size: 11px; font-weight: 700;
+    letter-spacing: 1.5px; color: var(--muted); margin-bottom: 6px;
+  }
+  .clock-time { font-family: 'JetBrains Mono', monospace; font-size: 24px; font-weight: 800; margin-bottom: 4px; }
+  .clock-date { font-size: 12px; font-weight: 600; color: var(--muted); }
+  .icon-square {
+    width: 62px; border: 3px solid var(--ink); border-radius: 16px; background: var(--surface-2);
+    display: flex; align-items: center; justify-content: center; box-shadow: 4px 4px 0 var(--ink); cursor: pointer;
+  }
+  .icon-square svg { width: 24px; height: 24px; stroke: var(--ink); stroke-width: 2.4; fill: none; }
+
+  /* BANNER */
+  .banner {
+    border: 3px solid var(--ink); border-radius: 20px; padding: 26px 18px; text-align: center;
+    background: radial-gradient(circle at 20% 30%, #134e42, #071a17 70%); color: #eafff5;
+    box-shadow: 5px 5px 0 var(--ink); margin-bottom: 22px; position: relative; overflow: hidden; z-index: 10;
+  }
+  .banner::before, .banner::after {
+    content: ""; position: absolute; width: 120px; height: 120px; border-radius: 50%;
+    background: radial-gradient(circle, rgba(123,216,154,.45), transparent 70%);
+  }
+  .banner::before { top: -40px; left: -30px; }
+  .banner::after { bottom: -50px; right: -30px; }
+  .banner h2 {
+    font-size: 32px; font-weight: 900; letter-spacing: -1px; color: #9ff0be;
+    margin-bottom: 6px; position: relative; z-index: 2;
+  }
+  .banner p { font-size: 13px; font-weight: 600; color: #b8e6cc; position: relative; z-index: 2; }
+
+  /* SECTION HEAD */
+  .section-head { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; }
+  .section-icon {
+    width: 38px; height: 38px; background: var(--green); border: 3px solid var(--ink);
+    border-radius: 10px; display: flex; align-items: center; justify-content: center;
+    box-shadow: 3px 3px 0 var(--ink);
+  }
+  .section-icon svg { width: 18px; height: 18px; stroke: var(--ink); stroke-width: 2.4; fill: none; }
+  .section-title { font-size: 19px; font-weight: 900; letter-spacing: -0.4px; }
+  .section-meta {
+    margin-left: auto; font-family: 'JetBrains Mono', monospace; font-size: 10px;
+    font-weight: 700; color: var(--muted);
+  }
+
+  /* OVERVIEW */
+  .overview-card {
+    background: var(--surface); border: 3px solid var(--ink); border-radius: 18px;
+    box-shadow: 5px 5px 0 var(--ink); overflow: hidden; margin-bottom: 22px;
+  }
+  .overview-strip { height: 14px; background: var(--yellow); border-bottom: 3px solid var(--ink); }
+  .overview-body { padding: 16px; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .stat-box {
+    background: var(--surface-2); border: 2.5px solid var(--ink); border-radius: 12px; padding: 12px;
+  }
+  .stat-box span {
+    display: block; font-family: 'JetBrains Mono', monospace; font-size: 10px;
+    font-weight: 700; letter-spacing: 1px; color: var(--muted); margin-bottom: 4px;
+  }
+  .stat-box b { font-size: 20px; font-weight: 900; }
+
+  /* FEATURE BUTTONS */
+  .dl-card {
+    background: var(--surface); border: 3px solid var(--ink); border-radius: 18px;
+    padding: 16px; box-shadow: 5px 5px 0 var(--ink); margin-bottom: 22px;
+  }
+  .dl-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .dl-feature-btn {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 14px 12px; border: 2.5px solid var(--ink); border-radius: 12px;
+    background: var(--surface-2); font-weight: 800; font-size: 13px;
+    box-shadow: 3px 3px 0 var(--ink); cursor: pointer;
+  }
+  .dl-feature-btn:active { transform: translate(2px, 2px); box-shadow: 1px 1px 0 var(--ink); }
+  .dl-feature-btn .tag {
+    font-family: 'JetBrains Mono', monospace; font-size: 10px; background: var(--green);
+    border: 2px solid var(--ink); border-radius: 6px; padding: 2px 6px; font-weight: 700;
+  }
+
+  /* PLANS */
+  .plan-card {
+    background: var(--surface); border: 3px solid var(--ink); border-radius: 18px;
+    padding: 18px; box-shadow: 5px 5px 0 var(--ink); margin-bottom: 20px;
+  }
+  .plan-card.featured { background: var(--yellow); }
+  .plan-badge {
+    display: inline-block; background: var(--green); border: 2.5px solid var(--ink);
+    border-radius: 999px; padding: 4px 10px; font-weight: 800; font-size: 11px; margin-bottom: 10px;
+  }
+  .plan-name { font-size: 20px; font-weight: 900; margin-bottom: 4px; letter-spacing: -0.4px; }
+  .plan-price { font-size: 30px; font-weight: 900; margin-bottom: 10px; }
+  .plan-price small { font-size: 13px; font-weight: 600; color: var(--muted); }
+  .plan-features {
+    list-style: none; border-top: 2px dashed rgba(18,20,16,.25); padding-top: 10px; margin-bottom: 14px;
+  }
+  .plan-features li { font-size: 13px; font-weight: 600; margin-bottom: 6px; display: flex; gap: 8px; }
+  .plan-features li::before {
+    content: ""; width: 8px; height: 8px; background: var(--ink); margin-top: 5px; flex-shrink: 0;
+  }
+  .buy-btn {
+    width: 100%; padding: 14px; border: 3px solid var(--ink); border-radius: 12px;
+    background: var(--green); font-weight: 900; font-size: 14px;
+    box-shadow: 4px 4px 0 var(--ink); cursor: pointer;
+  }
+  .plan-card.featured .buy-btn { background: var(--ink); color: var(--yellow); }
+
+  /* SIDEBAR */
+  .sidebar {
+    position: fixed; top: 74px; left: 12px; width: 286px; height: calc(100vh - 150px);
+    background: rgba(243, 241, 234, 0.72); backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px); border: 3px solid var(--ink); border-radius: 22px;
+    padding: 16px; z-index: 100; display: flex; flex-direction: column;
+    box-shadow: 6px 6px 0 var(--green); transform: translateX(-320px); opacity: 0;
+    pointer-events: none; transition: transform .25s ease, opacity .2s ease; overflow-y: auto;
+  }
+  .sidebar.open { transform: translateX(0); opacity: 1; pointer-events: auto; }
+  .sidebar-brand {
+    display: flex; align-items: center; gap: 10px; padding-bottom: 14px;
+    border-bottom: 2.5px dashed var(--muted); margin-bottom: 12px;
+  }
+  .sidebar-logo {
+    width: 44px; height: 44px; background: var(--yellow); border: 2.5px solid var(--ink);
+    border-radius: 10px; display: flex; align-items: center; justify-content: center;
+    box-shadow: 3px 3px 0 var(--ink);
+  }
+  .sidebar-title { font-weight: 900; font-size: 18px; }
+  .sidebar-sub {
+    font-family: 'JetBrains Mono', monospace; font-size: 9px; letter-spacing: 1.2px; color: var(--muted);
+  }
+  .section-label {
+    font-family: 'JetBrains Mono', monospace; font-size: 10px; letter-spacing: 1.8px;
+    color: var(--muted); margin: 12px 0 8px; font-weight: 700;
+  }
+  .side-item {
+    display: flex; align-items: center; gap: 10px; padding: 12px;
+    border: 2.5px solid transparent; border-radius: 12px; font-weight: 700;
+    font-size: 14px; margin-bottom: 6px; cursor: pointer;
+  }
+  .side-item.active { background: var(--green); border-color: var(--ink); box-shadow: 3px 3px 0 var(--ink); }
+  .side-icon { width: 18px; height: 18px; stroke: var(--ink); stroke-width: 2.4; fill: none; }
+  .cluster-box {
+    margin-top: auto; border: 3px solid var(--ink); border-radius: 14px; padding: 12px;
+    background: rgba(226, 224, 216, 0.85); box-shadow: 4px 4px 0 var(--ink);
+  }
+  .cluster-title { display: flex; align-items: center; gap: 8px; font-weight: 800; font-size: 13px; margin-bottom: 6px; }
+  .cluster-dot { width: 10px; height: 10px; border-radius: 50%; background: #22b45a; border: 2px solid var(--ink); }
+  .cluster-desc { font-size: 11px; font-weight: 600; color: var(--muted); line-height: 1.4; }
+
+  /* BOTTOM NAV */
+  .bottom-nav {
+    position: fixed; bottom: 12px; left: 50%; transform: translateX(-50%);
+    width: calc(100% - 24px); max-width: 406px; background: rgba(243,241,234,.82);
+    backdrop-filter: blur(12px); border: 3px solid var(--ink); border-radius: 24px;
+    padding: 8px 10px; display: flex; justify-content: space-around; align-items: center;
+    box-shadow: 4px 4px 0 var(--ink); z-index: 60;
+  }
+  .nav-item {
+    display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 8px 20px;
+    font-size: 11px; font-weight: 800; color: var(--muted); border-radius: 16px;
+    cursor: pointer; border: 2.5px solid transparent;
+  }
+  .nav-item.active { background: var(--green); color: var(--ink); border-color: var(--ink); }
+  .nav-item svg { width: 18px; height: 18px; stroke: currentColor; stroke-width: 2.4; fill: none; }
+
+  .overlay {
+    position: fixed; inset: 0; background: rgba(0,0,0,.35); z-index: 90;
+    opacity: 0; pointer-events: none; transition: opacity .25s ease;
+  }
+  .overlay.show { opacity: 1; pointer-events: auto; }
+
+  /* MODAL */
+  .dl-modal-overlay {
+    position: fixed; inset: 0; background: rgba(0,0,0,.72); backdrop-filter: blur(6px);
+    z-index: 200; display: flex; align-items: center; justify-content: center;
+    padding: 16px; opacity: 0; pointer-events: none; transition: opacity .25s ease;
+  }
+  .dl-modal-overlay.show { opacity: 1; pointer-events: auto; }
+  .dl-modal {
+    width: 100%; max-width: 400px; background: var(--dark); border: 3px solid #000;
+    border-radius: 22px; overflow: hidden; box-shadow: 6px 6px 0 #000;
+    transform: translateY(18px) scale(.97); transition: transform .25s ease;
+    color: #e9f0e9; max-height: 90vh; display: flex; flex-direction: column;
+  }
+  .dl-modal-overlay.show .dl-modal { transform: translateY(0) scale(1); }
+  .dl-modal-header {
+    background: var(--green); color: var(--ink); padding: 14px 16px;
+    display: flex; align-items: center; gap: 10px; border-bottom: 3px solid #000; flex-shrink: 0;
+  }
+  .dl-badge-get {
+    font-family: 'JetBrains Mono', monospace; font-size: 11px; font-weight: 800;
+    border: 2.5px solid var(--ink); border-radius: 8px; padding: 3px 8px;
+    background: var(--dark); color: var(--green);
+  }
+  .dl-modal-title { font-size: 20px; font-weight: 900; letter-spacing: -0.4px; }
+  .dl-close {
+    margin-left: auto; width: 36px; height: 36px; border: 2.5px solid var(--ink);
+    border-radius: 10px; background: var(--surface); color: var(--ink); font-weight: 900;
+    font-size: 18px; box-shadow: 2px 2px 0 var(--ink); cursor: pointer;
+  }
+  .dl-modal-body { padding: 18px 16px; overflow-y: auto; }
+  .dl-desc { font-size: 13px; font-weight: 600; color: #9fb09f; margin-bottom: 16px; }
+  .dl-label {
+    font-family: 'JetBrains Mono', monospace; font-size: 11px; font-weight: 700;
+    letter-spacing: 1.4px; color: #8ea38e; margin-bottom: 8px; display: flex; align-items: center; gap: 6px;
+  }
+  .dl-url-badge {
+    display: inline-block; background: var(--yellow); color: var(--ink);
+    font-family: 'JetBrains Mono', monospace; font-weight: 800; font-size: 11px;
+    padding: 3px 9px; border: 2px solid var(--ink); border-radius: 6px; margin-bottom: 8px;
+  }
+  .dl-url-input {
+    width: 100%; padding: 14px; border: 3px solid #000; border-radius: 12px;
+    background: #b9bdb6; font-family: 'JetBrains Mono', monospace; font-size: 13px;
+    font-weight: 600; color: #1a1e18; outline: none; margin-bottom: 18px;
+  }
+  .dl-url-input::placeholder { color: #6d736a; }
+  .dl-result-box {
+    background: #0b0e0b; border: 3px solid #000; border-radius: 14px; padding: 14px;
+    min-height: 120px; font-family: 'JetBrains Mono', monospace; font-size: 12px;
+    color: #8ee6a8; display: flex; flex-direction: column; align-items: center;
+    justify-content: center; gap: 10px; text-align: center;
+  }
+  .dl-result-box img, .dl-result-box video {
+    max-width: 100%; border-radius: 10px; border: 2px solid #000; display: block;
+  }
+  .dl-result-box .placeholder { color: #5d6f5d; font-weight: 600; }
+  .dl-save-btn {
+    width: 100%; padding: 12px; border: 2.5px solid #000; border-radius: 12px;
+    background: var(--yellow); font-weight: 900; font-size: 13px; color: var(--ink);
+    box-shadow: 3px 3px 0 #000; cursor: pointer; margin-top: 10px;
+  }
+  .dl-save-btn:active { transform: translate(2px, 2px); box-shadow: 1px 1px 0 #000; }
+  .dl-submit {
+    width: 100%; margin-top: 16px; padding: 14px; border: 3px solid #000; border-radius: 14px;
+    background: linear-gradient(180deg, #86e3a4, #4aa873); font-weight: 900; font-size: 14px;
+    color: var(--ink); box-shadow: 4px 4px 0 #000; cursor: pointer;
+  }
+  .dl-submit:active { transform: translate(3px, 3px); box-shadow: 1px 1px 0 #000; }
+
+  /* EXTRAS */
+  .music-meta { display: flex; gap: 12px; align-items: center; width: 100%; text-align: left; }
+  .music-cover {
+    width: 64px; height: 64px; border-radius: 10px; border: 2px solid #000;
+    object-fit: cover; flex-shrink: 0;
+  }
+  .music-info { flex: 1; min-width: 0; }
+  .music-title {
+    font-family: 'Inter', sans-serif; font-size: 14px; font-weight: 900; color: #fff;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .music-artist {
+    font-family: 'Inter', sans-serif; font-size: 12px; font-weight: 600; color: #8ee6a8;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .music-audio { width: 100%; margin-top: 10px; }
+  .music-list { display: flex; flex-direction: column; gap: 8px; width: 100%; max-height: 240px; overflow-y: auto; }
+  .music-item {
+    display: flex; gap: 10px; align-items: center; padding: 8px; border: 2px solid #000;
+    border-radius: 10px; background: #1c231c; cursor: pointer; text-align: left;
+  }
+  .music-item:hover { background: #263026; }
+  .music-item img { width: 44px; height: 44px; border-radius: 8px; object-fit: cover; border: 2px solid #000; }
+  .music-item-info { flex: 1; min-width: 0; }
+  .music-item-title { font-size: 13px; font-weight: 800; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .music-item-artist { font-size: 11px; font-weight: 600; color: #8ee6a8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .pin-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; width: 100%; }
+  .pin-grid img { width: 100%; height: 110px; object-fit: cover; border-radius: 8px; border: 2px solid #000; }
+  .tt-versions { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+  .tt-ver {
+    padding: 8px 10px; border: 2px solid #000; border-radius: 8px; background: #1c231c;
+    color: #8ee6a8; font-family: 'JetBrains Mono', monospace; font-size: 11px; font-weight: 800; cursor: pointer;
+  }
+  .tt-ver.active { background: var(--green); color: var(--ink); }
+  .hitam-preview { width: 100%; border-radius: 10px; border: 2px solid #000; display: block; }
+</style>
+</head>
+<body>
+
+<!-- SPLASH -->
+<div id="splash">
+  <div class="splash-logo">venzy <span class="badge">Am</span></div>
+  <div class="splash-bar"><div class="splash-fill" id="splashFill"></div></div>
+  <div class="splash-text">INITIALIZING DASHBOARD..</div>
+</div>
+
+<canvas id="fireworksCanvas"></canvas>
+<div class="overlay" id="overlay"></div>
+
+<!-- SIDEBAR -->
+<aside class="sidebar" id="sidebar">
+  <div class="sidebar-brand">
+    <div class="sidebar-logo">
+      <svg viewBox="0 0 24 24" width="22" height="22" fill="#121410"><path d="M13 2L3 14h7l-1 8 11-13h-7l1-7z"/></svg>
+    </div>
+    <div>
+      <div class="sidebar-title">venzy <span style="background:#7bd89a;padding:1px 6px;border-radius:6px;font-size:12px;border:2px solid #121410;">Am</span></div>
+      <div class="sidebar-sub">PLANS DASHBOARD</div>
+    </div>
+  </div>
+
+  <div class="section-label">PLANS</div>
+  <div class="side-item active" data-page="plans">
+    <svg class="side-icon" viewBox="0 0 24 24"><path d="M12 2l3 6 7 1-5 5 1 7-6-3-6 3 1-7-5-5 7-1z"/></svg>
+    Alight Motion 5K
+  </div>
+  <div class="side-item" data-page="plans">
+    <svg class="side-icon" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h10"/></svg>
+    Wink Premium 10K
+  </div>
+
+  <div class="cluster-box">
+    <div class="cluster-title"><span class="cluster-dot"></span> Cluster Online</div>
+    <div class="cluster-desc">Monitoring aktif 24/7. Semua layanan premium venzyAm berjalan normal.</div>
+  </div>
+  <div style="text-align:center;font-size:10px;color:#55584f;margin-top:10px;font-weight:700;">© 2026 venzyAm</div>
+</aside>
+
+<!-- MAIN -->
+<div class="mobile-shell">
+  <header class="topbar">
+    <button class="menu-btn" id="menuBtn">
+      <svg viewBox="0 0 24 24" fill="none"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+    </button>
+    <div class="brand">venzy <span class="brand-badge">Am</span></div>
+    <div class="status-dot"></div>
+  </header>
+
+  <main class="container">
+    <!-- HOME -->
+    <div class="page active" id="page-home">
+      <div class="status-pill"><span class="dot"></span> CLUSTER ONLINE</div>
+      <div class="greeting">Good Night, Dev</div>
+      <p class="subtitle">
+        <b>Home Page Venzy</b> — semua tools downloader & editor ada di sini.
+      </p>
+
+      <div class="clock-row">
+        <div class="clock-card">
+          <div class="clock-label">LOCAL TIME (WIB)</div>
+          <div class="clock-time" id="clockTime">00.09.00</div>
+          <div class="clock-date" id="clockDate">Kamis, 31 Desember 2026</div>
+        </div>
+        <div class="icon-square" title="Refresh">
+          <svg viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-2.64-6.36M21 3v6h-6"/></svg>
+        </div>
+        <div class="icon-square" title="Dark Mode">
+          <svg viewBox="0 0 24 24"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+        </div>
+      </div>
+
+      <div class="banner">
+        <h2>{ venzyAm }</h2>
+        <p>Selamat Tahun Baru 2027</p>
+      </div>
+
+      <div class="section-head">
+        <div class="section-icon">
+          <svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>
+        </div>
+        <div class="section-title">Request Overview</div>
+        <div class="section-meta" id="lastUpdate">Terakhir diperbarui 00.09.00</div>
+      </div>
+
+      <div class="overview-card">
+        <div class="overview-strip"></div>
+        <div class="overview-body">
+          <div class="stat-box"><span>TOTAL REQUEST</span><b id="totalReq">12.400</b></div>
+          <div class="stat-box"><span>UPTIME</span><b>99.9%</b></div>
+        </div>
+      </div>
+
+      <div class="section-head">
+        <div class="section-icon">
+          <svg viewBox="0 0 24 24"><path d="M12 3v12m0 0l-4-4m4 4l4-4M4 21h16"/></svg>
+        </div>
+        <div class="section-title">Free Tools</div>
+      </div>
+
+      <div class="dl-card">
+        <div class="dl-grid">
+          <button class="dl-feature-btn" data-tool="search-music">Search Music <span class="tag">MP3</span></button>
+          <button class="dl-feature-btn" data-tool="yt-shorts">YT Shorts <span class="tag">GET</span></button>
+          <button class="dl-feature-btn" data-tool="capcut">CapCut HD <span class="tag">GET</span></button>
+          <button class="dl-feature-btn" data-tool="twitter">Twitter/X <span class="tag">GET</span></button>
+          <button class="dl-feature-btn" data-tool="pinterest">Pinterest <span class="tag">SEARCH</span></button>
+          <button class="dl-feature-btn" data-tool="snackvideo">SnackVideo <span class="tag">GET</span></button>
+          <button class="dl-feature-btn" data-tool="tiktok">TikTok <span class="tag">V1-V6</span></button>
+          <button class="dl-feature-btn" data-tool="jadihitam">Jadi Hitam <span class="tag">EDIT</span></button>
+        </div>
+      </div>
+    </div>
+
+    <!-- PLANS -->
+    <div class="page" id="page-plans">
+      <div class="status-pill"><span class="dot"></span> PREMIUM PLANS</div>
+      <div class="greeting">Mulai 5K</div>
+      <p class="subtitle">Beli Akses dengan harga murah.</p>
+
+      <div class="plan-card featured">
+        <span class="plan-badge">BEST VALUE</span>
+        <div class="plan-name">Alight Motion Premium</div>
+        <div class="plan-price">Rp 5.000 <small>/ 1 Tahun</small></div>
+        <ul class="plan-features">
+          <li>Masa aktif 1 tahun penuh</li>
+          <li>Tanpa watermark</li>
+          <li>Semua efek & preset premium</li>
+          <li>Export 4K tanpa batas</li>
+          <li>Garansi full selama aktif</li>
+        </ul>
+        <button class="buy-btn" data-plan="Alight Motion Premium 1 Tahun 5K">BELI SEKARANG — 5K</button>
+      </div>
+
+      <div class="plan-card">
+        <span class="plan-badge">WINK PREMIUM</span>
+        <div class="plan-name">Wink Premium</div>
+        <div class="plan-price">Rp 10.000 <small>/ Premium</small></div>
+        <ul class="plan-features">
+          <li>Unlock semua fitur Wink Premium</li>
+          <li>Tanpa watermark</li>
+          <li>Export kualitas HD/4K</li>
+          <li>Akses efek & filter eksklusif</li>
+          <li>Support penuh 24/7</li>
+        </ul>
+        <button class="buy-btn" data-plan="Wink Premium 10K">BELI SEKARANG — 10K</button>
+      </div>
+    </div>
+  </main>
+
+  <nav class="bottom-nav">
+    <div class="nav-item active" data-page="home">
+      <svg viewBox="0 0 24 24"><path d="M3 10l9-7 9 7v11h-6v-7H9v7H3z"/></svg>
+      Home
+    </div>
+    <div class="nav-item" data-page="plans">
+      <svg viewBox="0 0 24 24"><path d="M12 2l3 6 7 1-5 5 1 7-6-3-6 3 1-7-5-5 7-1z"/></svg>
+      Plans
+    </div>
+  </nav>
+</div>
+
+<!-- MODAL -->
+<div class="dl-modal-overlay" id="dlModalOverlay">
+  <div class="dl-modal">
+    <div class="dl-modal-header">
+      <span class="dl-badge-get" id="dlBadge">GET</span>
+      <span class="dl-modal-title" id="dlModalTitle">Tool</span>
+      <button class="dl-close" id="dlClose">×</button>
+    </div>
+    <div class="dl-modal-body">
+      <div class="dl-desc" id="dlModalDesc"></div>
+      <div id="dlDynamicArea"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+  // SPLASH
+  const splash = document.getElementById('splash');
+  const splashFill = document.getElementById('splashFill');
+  let progress = 0;
+  const splashInterval = setInterval(() => {
+    progress += Math.random() * 18 + 8;
+    if (progress >= 100) {
+      progress = 100;
+      splashFill.style.width = '100%';
+      clearInterval(splashInterval);
+      setTimeout(() => splash.classList.add('hidden'), 350);
+    } else {
+      splashFill.style.width = progress + '%';
+    }
+  }, 180);
+
+  // SIDEBAR & NAV
+  const menuBtn = document.getElementById('menuBtn');
+  const sidebar = document.getElementById('sidebar');
+  const overlay = document.getElementById('overlay');
+
+  menuBtn.addEventListener('click', () => {
+    sidebar.classList.add('open');
+    overlay.classList.add('show');
+  });
+  overlay.addEventListener('click', () => {
+    sidebar.classList.remove('open');
+    overlay.classList.remove('show');
+  });
+
+  const pages = document.querySelectorAll('.page');
+  const navItems = document.querySelectorAll('.nav-item');
+  const sideItems = document.querySelectorAll('.side-item');
+
+  function showPage(name) {
+    pages.forEach(p => p.classList.toggle('active', p.id === 'page-' + name));
+    navItems.forEach(n => n.classList.toggle('active', n.dataset.page === name));
+    sidebar.classList.remove('open');
+    overlay.classList.remove('show');
+  }
+
+  navItems.forEach(n => n.addEventListener('click', () => showPage(n.dataset.page)));
+  sideItems.forEach(s => s.addEventListener('click', () => showPage(s.dataset.page || 'plans')));
+
+  // JAM WIB
+  function updateClock() {
+    const now = new Date();
+    const fmtTime = new Intl.DateTimeFormat('id-ID', {
+      timeZone: 'Asia/Jakarta', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false
+    }).format(now).replace(/:/g, '.');
+    const fmtDate = new Intl.DateTimeFormat('id-ID', {
+      timeZone: 'Asia/Jakarta', weekday: 'long', day: 'numeric', month: 'long', year: 'numeric'
+    }).format(now);
+    document.getElementById('clockTime').textContent = fmtTime;
+    document.getElementById('clockDate').textContent = fmtDate;
+    document.getElementById('lastUpdate').textContent = 'Terakhir diperbarui ' + fmtTime;
+  }
+  setInterval(updateClock, 1000);
+  updateClock();
+
+  // TOTAL REQUEST
+  const totalReqEl = document.getElementById('totalReq');
+  let totalRequest = 12400;
+  function bumpRequest() {
+    totalRequest++;
+    totalReqEl.textContent = totalRequest.toLocaleString('id-ID');
+  }
+
+  // MODAL HELPER
+  const dlModalOverlay = document.getElementById('dlModalOverlay');
+  const dlBadge = document.getElementById('dlBadge');
+  const dlModalTitle = document.getElementById('dlModalTitle');
+  const dlModalDesc = document.getElementById('dlModalDesc');
+  const dlDynamicArea = document.getElementById('dlDynamicArea');
+  const dlClose = document.getElementById('dlClose');
+
+  function openModal({ badge, title, desc, html }) {
+    dlBadge.textContent = badge;
+    dlModalTitle.textContent = title;
+    dlModalDesc.textContent = desc;
+    dlDynamicArea.innerHTML = html;
+    dlModalOverlay.classList.add('show');
+  }
+
+  dlClose.addEventListener('click', () => dlModalOverlay.classList.remove('show'));
+  dlModalOverlay.addEventListener('click', (e) => {
+    if (e.target === dlModalOverlay) dlModalOverlay.classList.remove('show');
+  });
+
+  function resultBox(id) {
+    return `<div class="dl-label" style="margin-top:14px;">&lt;/&gt; RESULT</div>
+            <div class="dl-result-box" id="${id}"><span class="placeholder">Hasil akan muncul di sini...</span></div>`;
+  }
+
+  function urlInput(id, placeholder) {
+    return `<div class="dl-label">PARAMETERS</div>
+            <div class="dl-url-badge">url</div>
+            <input type="text" class="dl-url-input" id="${id}" placeholder="${placeholder}">`;
+  }
+
+  // TOOLS
+  document.querySelectorAll('.dl-feature-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const tool = btn.dataset.tool;
+      if (tool === 'search-music') initSearchMusic();
+      if (tool === 'yt-shorts') initSimpleDl('YT Shorts', 'GET', 'YouTube Shorts downloader', 'https://youtube.com/shorts/...', 'YT Shorts • HD');
+      if (tool === 'capcut') initSimpleDl('CapCut HD', 'GET', 'CapCut Template Downloader HD', 'https://capcut.com/...', 'CapCut Template');
+      if (tool === 'twitter') initSimpleDl('Twitter/X', 'GET', 'X / Twitter Downloader full metadata', 'https://x.com/user/status/...', 'Twitter Video');
+      if (tool === 'pinterest') initPinterest();
+      if (tool === 'snackvideo') initSimpleDl('SnackVideo', 'GET', 'SnackVideo Downloader', 'https://s.snackvideo.com/...', 'SnackVideo');
+      if (tool === 'tiktok') initTiktok();
+      if (tool === 'jadihitam') initJadiHitam();
+    });
+  });
+
+  // 1. SEARCH MUSIC
+  function initSearchMusic() {
+    openModal({
+      badge: 'MP3',
+      title: 'Search Music',
+      desc: 'Cari lagu pakai judul atau nama artis.',
+      html: `
+        <div class="dl-label">PARAMETERS</div>
+        <div class="dl-url-badge">query</div>
+        <input type="text" class="dl-url-input" id="musicQuery" placeholder="Judul lagu / artis...">
+        ${resultBox('musicResult')}
+        <button class="dl-submit" id="musicSearchBtn">Cari Lagu</button>
+      `
+    });
+
+    document.getElementById('musicSearchBtn').addEventListener('click', () => {
+      const q = document.getElementById('musicQuery').value.trim();
+      const res = document.getElementById('musicResult');
+      if (!q) { res.innerHTML = '<span style="color:#ff5c8a;">Query kosong.</span>'; return; }
+      res.innerHTML = '<span class="placeholder">Mencari lagu...</span>';
+
+      setTimeout(() => {
+        bumpRequest();
+        const dummy = [
+          { title: 'Sial', artist: 'Mahalini' },
+          { title: 'Tak Segampang Itu', artist: 'Anggi Marito' },
+          { title: 'Hati-Hati di Jalan', artist: 'Tulus' },
+          { title: 'Kupu-Kupu', artist: 'Tiara Andini' },
+          { title: 'Melukis Senja', artist: 'Budi Doremi' }
+        ].filter(x => (x.title + ' ' + x.artist).toLowerCase().includes(q.toLowerCase()));
+
+        const list = dummy.length ? dummy : [
+          { title: q + ' (Result 1)', artist: 'Artist A' },
+          { title: q + ' (Result 2)', artist: 'Artist B' }
+        ];
+
+        res.innerHTML = `<div class="music-list">${list.map((s, i) => `
+          <div class="music-item" data-idx="${i}">
+            <img src="https://picsum.photos/seed/music-${i}-${encodeURIComponent(s.title)}/100/100" alt="">
+            <div class="music-item-info">
+              <div class="music-item-title">${s.title}</div>
+              <div class="music-item-artist">${s.artist}</div>
+            </div>
+          </div>
+        `).join('')}</div>`;
+
+        res.querySelectorAll('.music-item').forEach(el => {
+          el.addEventListener('click', () => {
+            const s = list[+el.dataset.idx];
+            const audioUrl = 'https://www.soundhelix.com/examples/mp3/SoundHelix-Song-1.mp3';
+            res.innerHTML = `
+              <div class="music-meta">
+                <img class="music-cover" src="https://picsum.photos/seed/cover-${encodeURIComponent(s.title)}/200/200">
+                <div class="music-info">
+                  <div class="music-title">${s.title}</div>
+                  <div class="music-artist">${s.artist}</div>
+                </div>
+              </div>
+              <audio class="music-audio" controls src="${audioUrl}"></audio>
+              <button class="dl-save-btn" id="saveMp3Btn">SAVE MP3</button>
+            `;
+            document.getElementById('saveMp3Btn').addEventListener('click', () => {
+              const a = document.createElement('a');
+              a.href = audioUrl;
+              a.download = `${s.artist} - ${s.title}.mp3`;
+              a.target = '_blank';
+              a.click();
+            });
+            for (let i = 0; i < 3; i++) setTimeout(() => spawnBurst(), i * 200);
+          });
+        });
+      }, 700);
+    });
+  }
+
+  // SIMPLE DL
+  function initSimpleDl(title, badge, desc, placeholder, label) {
+    openModal({
+      badge,
+      title,
+      desc,
+      html: `
+        ${urlInput('simpleUrlInput', placeholder)}
+        ${resultBox('simpleResult')}
+        <button class="dl-submit" id="simpleSubmit">Submit Query</button>
+      `
+    });
+
+    document.getElementById('simpleSubmit').addEventListener('click', () => {
+      const url = document.getElementById('simpleUrlInput').value.trim();
+      const res = document.getElementById('simpleResult');
+      if (!url) { res.innerHTML = '<span style="color:#ff5c8a;">URL kosong.</span>'; return; }
+      res.innerHTML = `<span class="placeholder">Memproses ${title}...</span>`;
+
+      setTimeout(() => {
+        bumpRequest();
+        const imgUrl = `https://picsum.photos/seed/${encodeURIComponent(title)}-${Math.random().toString(36).slice(2, 8)}/600/400`;
+        res.innerHTML = `
+          <img src="${imgUrl}" alt="result">
+          <div style="font-size:11px;color:#8ee6a8;font-weight:700;">${label} • HD • Berhasil</div>
+          <button class="dl-save-btn" id="simpleSave">SAVE KE PERANGKAT</button>
+        `;
+        document.getElementById('simpleSave').addEventListener('click', () => {
+          const a = document.createElement('a');
+          a.href = imgUrl;
+          a.download = `${title.toLowerCase().replace(/\s+/g,'-')}-venzyam.jpg`;
+          a.target = '_blank';
+          a.click();
+        });
+        for (let i = 0; i < 3; i++) setTimeout(() => spawnBurst(), i * 200);
+      }, 900);
+    });
+  }
+
+  // PINTEREST
+  function initPinterest() {
+    openModal({
+      badge: 'SEARCH',
+      title: 'Pinterest',
+      desc: 'Cari gambar Pinterest berdasarkan query.',
+      html: `
+        <div class="dl-label">PARAMETERS</div>
+        <div class="dl-url-badge">query</div>
+        <input type="text" class="dl-url-input" id="pinQuery" placeholder="Contoh: aesthetic dark, anime...">
+        ${resultBox('pinResult')}
+        <button class="dl-submit" id="pinSearchBtn">Cari Gambar</button>
+      `
+    });
+
+    document.getElementById('pinSearchBtn').addEventListener('click', () => {
+      const q = document.getElementById('pinQuery').value.trim();
+      const res = document.getElementById('pinResult');
+      if (!q) { res.innerHTML = '<span style="color:#ff5c8a;">Query kosong.</span>'; return; }
+      res.innerHTML = '<span class="placeholder">Mencari gambar...</span>';
+
+      setTimeout(() => {
+        bumpRequest();
+        res.innerHTML = `<div class="pin-grid">${Array.from({length: 10}).map((_, i) => `
+          <img src="https://picsum.photos/seed/pin-${encodeURIComponent(q)}-${i}/300/300" alt="">
+        `).join('')}</div>`;
+        const btn = document.createElement('button');
+        btn.className = 'dl-save-btn';
+        btn.textContent = 'NEXT 10';
+        btn.addEventListener('click', () => {
+          res.innerHTML = `<div class="pin-grid">${Array.from({length: 10}).map((_, i) => `
+            <img src="https://picsum.photos/seed/pin-${encodeURIComponent(q)}-${i+10}-${Math.random()}/300/300" alt="">
+          `).join('')}</div>`;
+          res.appendChild(btn);
+        });
+        res.appendChild(btn);
+      }, 700);
+    });
+  }
+
+  // TIKTOK
+  function initTiktok() {
+    openModal({
+      badge: 'V1-V6',
+      title: 'TikTok Downloader',
+      desc: 'Pilih versi API TikTok yang mau dipakai.',
+      html: `
+        <div class="dl-label">PARAMETERS</div>
+        <div class="dl-url-badge">url</div>
+        <input type="text" class="dl-url-input" id="ttUrlInput" placeholder="https://vt.tiktok.com/...">
+        <div class="dl-label">VERSI API</div>
+        <div class="tt-versions">
+          ${['V1','V2','V3','V4','V5','V6'].map(v => `<button class="tt-ver" data-v="${v}">${v}</button>`).join('')}
+        </div>
+        ${resultBox('ttResult')}
+        <button class="dl-submit" id="ttSubmit">Download</button>
+      `
+    });
+
+    let selectedVer = 'V1';
+    dlDynamicArea.querySelectorAll('.tt-ver').forEach(b => {
+      b.addEventListener('click', () => {
+        dlDynamicArea.querySelectorAll('.tt-ver').forEach(x => x.classList.remove('active'));
+        b.classList.add('active');
+        selectedVer = b.dataset.v;
+      });
+    });
+    dlDynamicArea.querySelector('.tt-ver').classList.add('active');
+
+    document.getElementById('ttSubmit').addEventListener('click', () => {
+      const url = document.getElementById('ttUrlInput').value.trim();
+      const res = document.getElementById('ttResult');
+      if (!url) { res.innerHTML = '<span style="color:#ff5c8a;">URL kosong.</span>'; return; }
+      res.innerHTML = `<span class="placeholder">Memproses TikTok ${selectedVer}...</span>`;
+
+      setTimeout(() => {
+        bumpRequest();
+        const imgUrl = `https://picsum.photos/seed/tt-${selectedVer}-${Math.random().toString(36).slice(2, 8)}/600/400`;
+        res.innerHTML = `
+          <img src="${imgUrl}" alt="tiktok">
+          <div style="font-size:11px;color:#8ee6a8;font-weight:700;">TikTok ${selectedVer} • HD • Berhasil</div>
+          <button class="dl-save-btn" id="ttSave">SAVE VIDEO</button>
+        `;
+        document.getElementById('ttSave').addEventListener('click', () => {
+          const a = document.createElement('a');
+          a.href = imgUrl;
+          a.download = `tiktok-${selectedVer.toLowerCase()}-venzyam.jpg`;
+          a.target = '_blank';
+          a.click();
+        });
+        for (let i = 0; i < 3; i++) setTimeout(() => spawnBurst(), i * 200);
+      }, 900);
+    });
+  }
+
+  // JADI HITAM
+  function initJadiHitam() {
+    openModal({
+      badge: 'EDIT',
+      title: 'Jadi Hitam',
+      desc: 'Upload / pilih gambar, nanti diproses jadi versi hitam.',
+      html: `
+        <div class="dl-label">PARAMETERS</div>
+        <div class="dl-url-badge">image</div>
+        <input type="text" class="dl-url-input" id="hitamUrl" placeholder="Tempel URL gambar atau pilih file di bawah">
+        <input type="file" id="hitamFile" accept="image/*" style="margin-bottom:12px;color:#8ee6a8;">
+        ${resultBox('hitamResult')}
+        <button class="dl-submit" id="hitamSubmit">Proses Jadi Hitam</button>
+      `
+    });
+
+    document.getElementById('hitamSubmit').addEventListener('click', () => {
+      const url = document.getElementById('hitamUrl').value.trim();
+      const file = document.getElementById('hitamFile').files[0];
+      const res = document.getElementById('hitamResult');
+
+      if (!url && !file) { res.innerHTML = '<span style="color:#ff5c8a;">Masukkan URL atau pilih file gambar.</span>'; return; }
+      res.innerHTML = '<span class="placeholder">Memproses gambar jadi hitam...</span>';
+
+      const finalize = (src) => {
+        setTimeout(() => {
+          bumpRequest();
+          res.innerHTML = `
+            <img class="hitam-preview" src="${src}" style="filter: grayscale(1) brightness(0.25) contrast(1.2);" alt="hitam">
+            <div style="font-size:11px;color:#8ee6a8;font-weight:700;">Berhasil diproses jadi hitam</div>
+            <button class="dl-save-btn" id="hitamSave">SAVE HASIL</button>
+          `;
+          document.getElementById('hitamSave').addEventListener('click', () => {
+            const a = document.createElement('a');
+            a.href = src;
+            a.download = 'jadihitam-venzyam.jpg';
+            a.target = '_blank';
+            a.click();
+          });
+          for (let i = 0; i < 3; i++) setTimeout(() => spawnBurst(), i * 200);
+        }, 800);
+      };
+
+      if (file) {
+        const reader = new FileReader();
+        reader.onload = e => finalize(e.target.result);
+        reader.readAsDataURL(file);
+      } else {
+        finalize(url);
+      }
+    });
+  }
+
+  // ===== BELI SEKARANG → WHATSAPP =====
+  document.querySelectorAll('.buy-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const plan = btn.dataset.plan || 'Premium Plan';
+      const phone = '6285353869640';
+      const text = encodeURIComponent(`Halo venzyAm, saya mau order ${plan}.`);
+      window.open(`https://wa.me/${phone}?text=${text}`, '_blank');
+    });
+  });
+
+  // KEMBANG API
+  const canvas = document.getElementById('fireworksCanvas');
+  const ctx = canvas.getContext('2d');
+  let W, H;
+  let particles = [];
+  const COLORS = ['#ff6b6b', '#ff6b8b', '#f0c93f', '#7bd89a', '#5fe6ff', '#ff9f43'];
+
+  function resize() {
+    W = canvas.width = window.innerWidth;
+    H = canvas.height = window.innerHeight;
+  }
+  window.addEventListener('resize', resize);
+  resize();
+
+  function spawnBurst(x, y, count) {
+    if (x === undefined) x = W * (0.15 + Math.random() * 0.7);
+    if (y === undefined) y = H * (0.1 + Math.random() * 0.45);
+    count = count || 18;
+    for (let i = 0; i < count; i++) {
+      const angle = Math.random() * Math.PI * 2;
+      const speed = 1.2 + Math.random() * 3.2;
+      particles.push({
+        x, y, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed,
+        size: 2.5 + Math.random() * 4,
+        color: COLORS[Math.floor(Math.random() * COLORS.length)],
+        life: 1, decay: 0.008 + Math.random() * 0.012,
+        gravity: 0.03 + Math.random() * 0.02,
+        shape: Math.random() > 0.7 ? 'square' : 'circle'
+      });
+    }
+  }
+
+  function animate() {
+    ctx.clearRect(0, 0, W, H);
+    for (let i = particles.length - 1; i >= 0; i--) {
+      const p = particles[i];
+      p.x += p.vx; p.y += p.vy; p.vy += p.gravity;
+      p.vx *= 0.99; p.vy *= 0.99; p.life -= p.decay;
+      if (p.life <= 0) { particles.splice(i, 1); continue; }
+      ctx.globalAlpha = Math.max(p.life, 0);
+      ctx.fillStyle = p.color;
+      if (p.shape === 'square') {
+        ctx.fillRect(p.x - p.size / 2, p.y - p.size / 2, p.size, p.size);
+      } else {
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.size / 2, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+    ctx.globalAlpha = 1;
+    requestAnimationFrame(animate);
+  }
+
+  setInterval(() => spawnBurst(), 450);
+  for (let i = 0; i < 5; i++) setTimeout(() => spawnBurst(), i * 160);
+  animate();
+</script>
+</body>
+</html>
