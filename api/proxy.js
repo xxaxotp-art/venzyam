@@ -1,0 +1,287 @@
+// api/proxy.js — Vercel Serverless Function
+// URL: https://<project>.vercel.app/api/proxy/<tool>?url=...
+
+const corsHeaders = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Headers': 'authorization, content-type',
+  'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
+};
+
+const json = (res, data, status = 200) => {
+  res.statusCode = status;
+  Object.entries(corsHeaders).forEach(([k, v]) => res.setHeader(k, v));
+  res.setHeader('Content-Type', 'application/json');
+  res.end(JSON.stringify(data));
+};
+
+export default async function handler(req, res) {
+  if (req.method === 'OPTIONS') {
+    Object.entries(corsHeaders).forEach(([k, v]) => res.setHeader(k, v));
+    return res.status(200).end('ok');
+  }
+
+  try {
+    const url = new URL(req.url, `http://${req.headers.host}`);
+    const parts = url.pathname.split('/').filter(Boolean);
+    const tool = parts[parts.length - 1];
+
+    const target = url.searchParams.get('url') || '';
+    const query = url.searchParams.get('query') || '';
+    const apikey = url.searchParams.get('apikey') || 'kyzz';
+    const ver = (url.searchParams.get('ver') || 'v1').toLowerCase();
+
+    if (tool === 'ping') return json(res, { status: true, message: 'venzy-proxy alive' });
+
+    // 1. YT SHORTS
+    if (tool === 'yt-shorts') {
+      if (!target) return json(res, { status: false, message: 'url required' }, 400);
+      const r = await fetch(`https://api.ikyyxd.my.id/download/yt-shorts?url=${encodeURIComponent(target)}`);
+      return json(res, await r.json());
+    }
+
+    // 2. CAPCUT
+    if (tool === 'capcut') {
+      if (!target) return json(res, { status: false, message: 'url required' }, 400);
+      const r = await fetch(`https://api.ikyyxd.my.id/download/capcut?url=${encodeURIComponent(target)}`);
+      return json(res, await r.json());
+    }
+
+    // 3. SNACKVIDEO
+    if (tool === 'snackvideo') {
+      if (!target) return json(res, { status: false, message: 'url required' }, 400);
+      const r = await fetch(`https://api.siputzx.my.id/api/d/snackvideo?url=${encodeURIComponent(target)}`);
+      return json(res, await r.json());
+    }
+
+    // 4. PINTEREST SEARCH
+    if (tool === 'pinterest') {
+      if (!query) return json(res, { status: false, message: 'query required' }, 400);
+      const r = await fetch(`https://api.siputzx.my.id/api/s/pinterest?query=${encodeURIComponent(query)}&type=image`);
+      return json(res, await r.json());
+    }
+
+    // 5. TIKTOK MULTI VERSI
+    if (tool === 'tiktok') {
+      if (!target) return json(res, { status: false, message: 'url required' }, 400);
+
+      if (ver === 'v1') {
+        const r = await fetch(`https://api.ikyyxd.my.id/download/tiktok?apikey=${apikey}&query=${encodeURIComponent(target)}`);
+        return json(res, await r.json());
+      }
+      if (ver === 'v2') {
+        const r = await fetch(`https://api.ikyyxd.my.id/download/tiktokv2?url=${encodeURIComponent(target)}`);
+        return json(res, await r.json());
+      }
+      if (ver === 'v3') {
+        const r = await fetch(`https://www.tikwm.com/api/?url=${encodeURIComponent(target)}`);
+        return json(res, await r.json());
+      }
+      if (ver === 'v4') {
+        const r = await fetch(`https://tikdown.ikyzxz.my.id/api/v1?url=${encodeURIComponent(target)}`);
+        return json(res, await r.json());
+      }
+      if (ver === 'v5') {
+        const r = await fetch(`https://api.ikyyxd.my.id/download/tiktokv3?url=${encodeURIComponent(target)}`);
+        return json(res, await r.json());
+      }
+      if (ver === 'v6') {
+        const r = await fetch(`https://api.ikyyxd.my.id/download/tiktokv4?url=${encodeURIComponent(target)}`);
+        return json(res, await r.json());
+      }
+      return json(res, { status: false, message: 'versi tidak dikenal' }, 400);
+    }
+
+    // 6. TWITTER / X
+    if (tool === 'twitter') {
+      if (!target) return json(res, { status: false, message: 'url required' }, 400);
+
+      const htmlRes = await fetch(target, {
+        headers: {
+          'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
+          'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
+          'Accept-Language': 'en-US,en;q=0.9',
+        },
+        redirect: 'follow',
+      });
+      const html = await htmlRes.text();
+      const result = {
+        status: true,
+        id: null,
+        text: null,
+        author: { name: null, screen_name: null },
+        stats: { likes: null, retweets: null, replies: null },
+        media: { type: null, duration_ms: null, thumbnail: null, variants: [] },
+      };
+
+      const idMatch = target.match(/status\/(\d+)/);
+      if (idMatch) result.id = idMatch[1];
+
+      const textMatch = html.match(/full_text\\?":\s*\\?"([^"\\]+)/);
+      if (textMatch) {
+        result.text = textMatch[1]
+          .replace(/\\u([0-9a-fA-F]{4})/g, (_, c) => String.fromCharCode(parseInt(c, 16)))
+          .replace(/\\n/g, '\n');
+      }
+
+      const screenMatch = html.match(/screen_name\\?":\s*\\?"([^"\\]+)/);
+      if (screenMatch) result.author.screen_name = screenMatch[1];
+
+      const titleMatch = html.match(/<title>([^<]+)<\/title>/);
+      if (titleMatch) {
+        const t = titleMatch[1].replace(/&quot;/g, '"').replace(/&amp;/g, '&');
+        const nameMatch = t.match(/^(.+?) on X:/) || t.match(/^(.+?) \(@/);
+        if (nameMatch) result.author.name = nameMatch[1].trim();
+      }
+
+      const durMatch = html.match(/duration_millis\\?":\s*\\?"?(\d+)/);
+      if (durMatch) {
+        result.media.duration_ms = parseInt(durMatch[1], 10);
+        result.media.type = 'video';
+      }
+
+      const likes = html.match(/favorite_count\\?":\s*\\?"?(\d+)/);
+      if (likes) result.stats.likes = parseInt(likes[1], 10);
+      const rts = html.match(/retweet_count\\?":\s*\\?"?(\d+)/);
+      if (rts) result.stats.retweets = parseInt(rts[1], 10);
+      const replies = html.match(/reply_count\\?":\s*\\?"?(\d+)/);
+      if (replies) result.stats.replies = parseInt(replies[1], 10);
+
+      const thumbMatch = html.match(/https:\/\/pbs\.twimg\.com\/amplify_video_thumb\/\d+\/img\/[^"'\\\s?]+\.jpg/);
+      if (thumbMatch) result.media.thumbnail = thumbMatch[0];
+      else {
+        const ogImg = html.match(/property="og:image" content="([^"]+)"/);
+        if (ogImg) result.media.thumbnail = ogImg[1].replace(/&amp;/g, '&');
+      }
+
+      const mp4s = [...html.matchAll(/https:\/\/video\.twimg\.com\/amplify_video\/\d+\/vid\/avc1\/(\d+x\d+)\/[^"'\\\s]+/g)];
+      const seen = new Set();
+      for (const m of mp4s) {
+        const u = m[0];
+        if (seen.has(u)) continue;
+        seen.add(u);
+        const [w, h] = m[1].split('x').map(Number);
+        result.media.variants.push({ content_type: 'video/mp4', width: w, height: h, url: u });
+      }
+      result.media.variants.sort((a, b) => (b.width * b.height) - (a.width * a.height));
+
+      const hls = html.match(/https:\/\/video\.twimg\.com\/amplify_video\/\d+\/pl\/[^"'\\\s]+/);
+      if (hls) result.media.variants.push({ content_type: 'application/x-mpegURL', width: null, height: null, url: hls[0] });
+
+      if (result.media.variants.length && !result.media.type) result.media.type = 'video';
+      if (Object.values(result.stats).every((v) => v === null)) delete result.stats;
+
+      return json(res, result);
+    }
+
+    // 7. SPOTIFY SEARCH (iTunes)
+    if (tool === 'spotify-search') {
+      if (!query) return json(res, { status: false, message: 'query required' }, 400);
+      const r = await fetch(`https://itunes.apple.com/search?term=${encodeURIComponent(query)}&media=music&limit=10`);
+      const data = await r.json();
+      const list = (data.results || []).map((x) => ({
+        title: x.trackName,
+        artist: x.artistName,
+        album: x.collectionName,
+        cover: x.artworkUrl100 ? x.artworkUrl100.replace('100x100', '300x300') : null,
+        previewUrl: x.previewUrl || null,
+        trackId: x.trackId,
+      }));
+      return json(res, { status: true, results: list });
+    }
+
+    // 8. SPOTIFY DOWNLOAD
+    if (tool === 'spotify-download') {
+      const title = url.searchParams.get('title') || '';
+      const artist = url.searchParams.get('artist') || '';
+      if (!title) return json(res, { status: false, message: 'title required' }, 400);
+
+      const headers = {
+        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
+        'Accept': 'application/json',
+        'Origin': 'https://spotifydown.net',
+        'Referer': 'https://spotifydown.net/',
+        'Content-Type': 'application/json',
+      };
+
+      const idRes = await fetch('https://spotifydown.net/api/get-id/', {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({ title, artist }),
+      });
+      const idData = await idRes.json();
+
+      if (!idData?.success || !idData?.videoId) {
+        return json(res, { status: false, message: idData?.error || 'Gagal menemukan videoId' });
+      }
+
+      const fullName = `${artist} - ${title}`;
+      const dlRes = await fetch('https://spotifydown.net/api/download/', {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({
+          videoId: idData.videoId,
+          candidateIds: Array.isArray(idData.candidateIds) ? idData.candidateIds : [],
+          format: 'mp3',
+          title: fullName,
+        }),
+      });
+      const dlData = await dlRes.json();
+      const downloadUrl = dlData?.downloadUrl || dlData?.mediaUrl || dlData?.url;
+      if (!downloadUrl) return json(res, { status: false, message: dlData?.error || 'Gagal dapat link download' });
+
+      const proxyUrl = `https://spotifydown.net/download.php?url=${encodeURIComponent(downloadUrl)}&name=${encodeURIComponent(fullName)}`;
+      return json(res, {
+        status: true,
+        result: {
+          title,
+          artist,
+          filename: dlData.filename || `${fullName}.mp3`,
+          downloadUrl,
+          proxyDownloadUrl: proxyUrl,
+        },
+      });
+    }
+
+    // 9. JADI HITAM
+    if (tool === 'jadihitam') {
+      if (!target) return json(res, { status: false, message: 'url required' }, 400);
+      const r = await fetch(`https://api.ikyyxd.my.id/edit/jadihitam?url=${encodeURIComponent(target)}`);
+      return json(res, await r.json());
+    }
+
+    // 10. UPLOAD GAMBAR KE CDN
+    if (tool === 'upload') {
+      if (req.method !== 'POST') return json(res, { status: false, message: 'POST only' }, 405);
+
+      const chunks = [];
+      for await (const chunk of req) chunks.push(chunk);
+      const buffer = Buffer.concat(chunks);
+
+      const contentType = req.headers['content-type'] || '';
+      const boundaryMatch = contentType.match(/boundary=(.+)$/);
+      if (!boundaryMatch) return json(res, { status: false, message: 'invalid form-data' }, 400);
+
+      const boundary = '--' + boundaryMatch[1];
+      const parts = buffer.toString('binary').split(boundary).filter(p => p.includes('filename='));
+      if (!parts.length) return json(res, { status: false, message: 'file required' }, 400);
+
+      const part = parts[0];
+      const headerEnd = part.indexOf('\r\n\r\n');
+      const fileData = part.slice(headerEnd + 4, part.lastIndexOf('\r\n'));
+      const fileBuffer = Buffer.from(fileData, 'binary');
+
+      const upstreamForm = new FormData();
+      upstreamForm.append('file', new Blob([fileBuffer], { type: 'image/jpeg' }), 'image.jpg');
+
+      const up = await fetch('https://cdn.ikyyzyyrestapi.my.id/s/upload', {
+        method: 'POST',
+        body: upstreamForm,
+      });
+      return json(res, await up.json());
+    }
+
+    return json(res, { status: false, message: `tool '${tool}' tidak dikenal` }, 404);
+  } catch (err) {
+    return json(res, { status: false, message: err.message || 'internal error' }, 500);
+  }
+}
