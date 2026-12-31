@@ -1,4 +1,4 @@
-// api/proxy.js — Vercel Serverless Function (v3, upload fixed)
+// api/proxy.js — Vercel Serverless Function (v4, upload fallback chain)
 export const config = {
   api: { bodyParser: false },
   runtime: 'nodejs',
@@ -32,6 +32,58 @@ const IKYY_KEY_PRIMARY =
 const IKYY_KEY_BACKUP =
   process.env.IKYY_KEY_BACKUP ||
   'memek-d32adf22-2321-4cda-9b30-dba4b6bffc1b-IkyyApis';
+
+// ===== UPLOAD FALLBACK CHAIN =====
+async function uploadToCdn(buffer, filename, mimeType) {
+  const endpoints = [
+    async () => {
+      const fd = new FormData();
+      fd.append('file', new Blob([buffer], { type: mimeType }), filename);
+      const r = await fetch('https://cdn.ikyyzyyrestapi.my.id/s/upload', {
+        method: 'POST', body: fd,
+      });
+      if (!r.ok) throw new Error('CDN1 ' + r.status);
+      const text = await r.text();
+      try {
+        const d = JSON.parse(text);
+        return d?.url || d?.data?.url || d?.result?.url || d?.data?.data?.url || '';
+      } catch { throw new Error('CDN1 non-JSON'); }
+    },
+    async () => {
+      const fd = new FormData();
+      fd.append('reqtype', 'fileupload');
+      fd.append('fileToUpload', new Blob([buffer], { type: mimeType }), filename);
+      const r = await fetch('https://catbox.moe/user/api.php', {
+        method: 'POST', body: fd,
+      });
+      if (!r.ok) throw new Error('Catbox ' + r.status);
+      const text = (await r.text()).trim();
+      if (text.startsWith('http')) return text;
+      throw new Error('Catbox non-URL');
+    },
+    async () => {
+      const fd = new FormData();
+      fd.append('file', new Blob([buffer], { type: mimeType }), filename);
+      const r = await fetch('https://tmpfiles.org/api/v1/upload', {
+        method: 'POST', body: fd,
+      });
+      if (!r.ok) throw new Error('Tmpfiles ' + r.status);
+      const d = await r.json();
+      const u = d?.data?.url || '';
+      if (!u) throw new Error('Tmpfiles no URL');
+      return u.replace('tmpfiles.org/', 'tmpfiles.org/dl/');
+    },
+  ];
+
+  let lastError = null;
+  for (const fn of endpoints) {
+    try {
+      const url = await fn();
+      if (url && url.startsWith('http')) return { url, source: fn.name || 'cdn' };
+    } catch (e) { lastError = e.message; }
+  }
+  throw new Error('Semua CDN gagal: ' + lastError);
+}
 
 export default async function handler(req, res) {
   if (req.method === 'OPTIONS') {
@@ -125,7 +177,6 @@ export default async function handler(req, res) {
     // ===== 6. TWITTER / X =====
     if (tool === 'twitter') {
       if (!target) return json(res, { status: false, message: 'url required' }, 400);
-
       const htmlRes = await fetch(target, {
         headers: {
           'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
@@ -136,54 +187,41 @@ export default async function handler(req, res) {
       });
       const html = await htmlRes.text();
       const result = {
-        status: true,
-        id: null,
-        text: null,
+        status: true, id: null, text: null,
         author: { name: null, screen_name: null },
         stats: { likes: null, retweets: null, replies: null },
         media: { type: null, duration_ms: null, thumbnail: null, variants: [] },
       };
-
       const idMatch = target.match(/status\/(\d+)/);
       if (idMatch) result.id = idMatch[1];
-
       const textMatch = html.match(/full_text\\?":\s*\\?"([^"\\]+)/);
       if (textMatch) {
         result.text = textMatch[1]
           .replace(/\\u([0-9a-fA-F]{4})/g, (_, c) => String.fromCharCode(parseInt(c, 16)))
           .replace(/\\n/g, '\n');
       }
-
       const screenMatch = html.match(/screen_name\\?":\s*\\?"([^"\\]+)/);
       if (screenMatch) result.author.screen_name = screenMatch[1];
-
       const titleMatch = html.match(/<title>([^<]+)<\/title>/);
       if (titleMatch) {
         const t = titleMatch[1].replace(/&quot;/g, '"').replace(/&amp;/g, '&');
         const nameMatch = t.match(/^(.+?) on X:/) || t.match(/^(.+?) \(@/);
         if (nameMatch) result.author.name = nameMatch[1].trim();
       }
-
       const durMatch = html.match(/duration_millis\\?":\s*\\?"?(\d+)/);
-      if (durMatch) {
-        result.media.duration_ms = parseInt(durMatch[1], 10);
-        result.media.type = 'video';
-      }
-
+      if (durMatch) { result.media.duration_ms = parseInt(durMatch[1], 10); result.media.type = 'video'; }
       const likes = html.match(/favorite_count\\?":\s*\\?"?(\d+)/);
       if (likes) result.stats.likes = parseInt(likes[1], 10);
       const rts = html.match(/retweet_count\\?":\s*\\?"?(\d+)/);
       if (rts) result.stats.retweets = parseInt(rts[1], 10);
       const replies = html.match(/reply_count\\?":\s*\\?"?(\d+)/);
       if (replies) result.stats.replies = parseInt(replies[1], 10);
-
       const thumbMatch = html.match(/https:\/\/pbs\.twimg\.com\/amplify_video_thumb\/\d+\/img\/[^"'\\\s?]+\.jpg/);
       if (thumbMatch) result.media.thumbnail = thumbMatch[0];
       else {
         const ogImg = html.match(/property="og:image" content="([^"]+)"/);
         if (ogImg) result.media.thumbnail = ogImg[1].replace(/&amp;/g, '&');
       }
-
       const mp4s = [...html.matchAll(/https:\/\/video\.twimg\.com\/amplify_video\/\d+\/vid\/avc1\/(\d+x\d+)\/[^"'\\\s]+/g)];
       const seen = new Set();
       for (const m of mp4s) {
@@ -194,13 +232,10 @@ export default async function handler(req, res) {
         result.media.variants.push({ content_type: 'video/mp4', width: w, height: h, url: u });
       }
       result.media.variants.sort((a, b) => (b.width * b.height) - (a.width * a.height));
-
       const hls = html.match(/https:\/\/video\.twimg\.com\/amplify_video\/\d+\/pl\/[^"'\\\s]+/);
       if (hls) result.media.variants.push({ content_type: 'application/x-mpegURL', width: null, height: null, url: hls[0] });
-
       if (result.media.variants.length && !result.media.type) result.media.type = 'video';
       if (Object.values(result.stats).every((v) => v === null)) delete result.stats;
-
       return json(res, result);
     }
 
@@ -225,7 +260,6 @@ export default async function handler(req, res) {
       const title = url.searchParams.get('title') || '';
       const artist = url.searchParams.get('artist') || '';
       if (!title) return json(res, { status: false, message: 'title required' }, 400);
-
       const headers = {
         'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
         'Accept': 'application/json',
@@ -233,42 +267,32 @@ export default async function handler(req, res) {
         'Referer': 'https://spotifydown.net/',
         'Content-Type': 'application/json',
       };
-
       const idRes = await fetch('https://spotifydown.net/api/get-id/', {
-        method: 'POST',
-        headers,
-        body: JSON.stringify({ title, artist }),
+        method: 'POST', headers, body: JSON.stringify({ title, artist }),
       });
       const idData = await idRes.json();
-
       if (!idData?.success || !idData?.videoId) {
         return json(res, { status: false, message: idData?.error || 'Gagal menemukan videoId' });
       }
-
       const fullName = `${artist} - ${title}`;
       const dlRes = await fetch('https://spotifydown.net/api/download/', {
-        method: 'POST',
-        headers,
+        method: 'POST', headers,
         body: JSON.stringify({
           videoId: idData.videoId,
           candidateIds: Array.isArray(idData.candidateIds) ? idData.candidateIds : [],
-          format: 'mp3',
-          title: fullName,
+          format: 'mp3', title: fullName,
         }),
       });
       const dlData = await dlRes.json();
       const downloadUrl = dlData?.downloadUrl || dlData?.mediaUrl || dlData?.url;
       if (!downloadUrl) return json(res, { status: false, message: dlData?.error || 'Gagal dapat link download' });
-
       const proxyUrl = `https://spotifydown.net/download.php?url=${encodeURIComponent(downloadUrl)}&name=${encodeURIComponent(fullName)}`;
       return json(res, {
         status: true,
         result: {
-          title,
-          artist,
+          title, artist,
           filename: dlData.filename || `${fullName}.mp3`,
-          downloadUrl,
-          proxyDownloadUrl: proxyUrl,
+          downloadUrl, proxyDownloadUrl: proxyUrl,
         },
       });
     }
@@ -280,14 +304,14 @@ export default async function handler(req, res) {
       return json(res, await r.json());
     }
 
-    // ===== 10. UPLOAD GAMBAR KE CDN (v3) =====
+    // ===== 10. UPLOAD GAMBAR KE CDN (v4, fallback chain) =====
     if (tool === 'upload') {
       if (req.method !== 'POST') return json(res, { status: false, message: 'POST only' }, 405);
 
       try {
         const contentType = req.headers['content-type'] || '';
         if (!contentType.includes('multipart/form-data')) {
-          return json(res, { status: false, message: 'Content-Type harus multipart/form-data', got: contentType }, 400);
+          return json(res, { status: false, message: 'Content-Type harus multipart/form-data' }, 400);
         }
 
         const chunks = [];
@@ -295,14 +319,12 @@ export default async function handler(req, res) {
         const buffer = Buffer.concat(chunks);
 
         if (buffer.length === 0) {
-          return json(res, { status: false, message: 'Empty body — bodyParser belum false' }, 400);
+          return json(res, { status: false, message: 'Empty body' }, 400);
         }
 
         let formData;
         try {
-          formData = await new Response(buffer, {
-            headers: { 'content-type': contentType },
-          }).formData();
+          formData = await new Response(buffer, { headers: { 'content-type': contentType } }).formData();
         } catch (parseErr) {
           return json(res, { status: false, message: 'multipart parse error: ' + parseErr.message }, 400);
         }
@@ -313,29 +335,16 @@ export default async function handler(req, res) {
         }
 
         const arrayBuffer = await file.arrayBuffer();
-        const upstreamForm = new FormData();
-        upstreamForm.append('file', new Blob([arrayBuffer], { type: file.type || 'image/jpeg' }), file.name || 'image.jpg');
+        const mimeType = file.type || 'image/jpeg';
+        const filename = file.name || 'image.jpg';
 
-        const up = await fetch('https://cdn.ikyyzyyrestapi.my.id/s/upload', {
-          method: 'POST',
-          body: upstreamForm,
+        const uploadResult = await uploadToCdn(Buffer.from(arrayBuffer), filename, mimeType);
+
+        return json(res, {
+          status: true,
+          url: uploadResult.url,
+          source: uploadResult.source,
         });
-
-        let upData;
-        try { upData = await up.json(); } catch { upData = { raw: await up.text().catch(() => '') }; }
-
-        const fileUrl =
-          upData?.url ||
-          upData?.data?.url ||
-          upData?.result?.url ||
-          upData?.data?.data?.url ||
-          '';
-
-        if (!fileUrl) {
-          return json(res, { status: false, message: 'CDN tidak mengembalikan URL', status_upstream: up.status, raw: upData }, 502);
-        }
-
-        return json(res, { status: true, url: fileUrl });
       } catch (err) {
         return json(res, { status: false, message: 'upload error: ' + err.message }, 500);
       }
@@ -348,10 +357,8 @@ export default async function handler(req, res) {
       for await (const c of req) chunks.push(c);
       let body = {};
       try { body = JSON.parse(Buffer.concat(chunks).toString('utf8')); } catch {}
-
       const email = body.email || url.searchParams.get('email') || '';
       if (!email || !email.includes('@')) return json(res, { status: false, message: 'email valid required' }, 400);
-
       const r = await fetch(`${SATRIAM_BASE}/api/satriam/send-link`, {
         method: 'POST', headers: SATRIAM_HEADERS, body: JSON.stringify({ email }),
       });
@@ -365,13 +372,11 @@ export default async function handler(req, res) {
       for await (const c of req) chunks.push(c);
       let body = {};
       try { body = JSON.parse(Buffer.concat(chunks).toString('utf8')); } catch {}
-
       const email = body.email || '';
       const magicLink = body.magicLink || '';
       if (!email || !magicLink || !magicLink.startsWith('http')) {
         return json(res, { status: false, message: 'email & magicLink valid required' }, 400);
       }
-
       const r = await fetch(`${SATRIAM_BASE}/api/satriam/verify-link`, {
         method: 'POST', headers: SATRIAM_HEADERS, body: JSON.stringify({ email, magicLink }),
       });
@@ -383,20 +388,19 @@ export default async function handler(req, res) {
       if (!target || !target.startsWith('http')) {
         return json(res, { status: false, message: 'url valid required' }, 400);
       }
-
       const keys = [
         { label: 'primary', value: IKYY_KEY_PRIMARY },
         { label: 'backup', value: IKYY_KEY_BACKUP },
       ];
-
       let lastErr = null;
       for (const k of keys) {
         try {
           const r = await fetch(
             `https://api.ikyyxd.my.id/edit/remove-clothesv2?url=${encodeURIComponent(target)}&key=${encodeURIComponent(k.value)}`
           );
-          const data = await r.json();
-
+          const text = await r.text();
+          let data;
+          try { data = JSON.parse(text); } catch { data = { status: false, raw: text.slice(0, 300) }; }
           if (data && data.status === true) {
             return json(res, {
               status: true,
@@ -407,14 +411,10 @@ export default async function handler(req, res) {
               key_used: k.label,
             });
           }
-
           lastErr = data;
           if (data && data.remaining_limit === 0) continue;
-        } catch (e) {
-          lastErr = { status: false, message: e.message };
-        }
+        } catch (e) { lastErr = { status: false, message: e.message }; }
       }
-
       return json(res, lastErr || { status: false, message: 'semua key gagal' }, 502);
     }
 
