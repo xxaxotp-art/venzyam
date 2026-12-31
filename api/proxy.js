@@ -1,5 +1,5 @@
 // api/proxy.js — Vercel Serverless Function
-// URL: https://<project>.vercel.app/api/proxy/<tool>?url=...
+// URL: https://<project>.vercel.app/api/proxy/<tool>?...
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -12,6 +12,16 @@ const json = (res, data, status = 200) => {
   Object.entries(corsHeaders).forEach(([k, v]) => res.setHeader(k, v));
   res.setHeader('Content-Type', 'application/json');
   res.end(JSON.stringify(data));
+};
+
+const SATRIAM_BASE = 'https://satriam.satriadeveloperz.workers.dev';
+
+const SATRIAM_HEADERS = {
+  'User-Agent': 'Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/139.0.0.0 Mobile Safari/537.36',
+  'Accept-Language': 'id-ID,id;q=0.9,en-US;q=0.8,en;q=0.7',
+  'Content-Type': 'application/json',
+  'Origin': 'https://satriam.satriadeveloperz.workers.dev',
+  'Referer': 'https://satriam.satriadeveloperz.workers.dev/',
 };
 
 export default async function handler(req, res) {
@@ -30,37 +40,38 @@ export default async function handler(req, res) {
     const apikey = url.searchParams.get('apikey') || 'kyzz';
     const ver = (url.searchParams.get('ver') || 'v1').toLowerCase();
 
+    // ===== PING =====
     if (tool === 'ping') return json(res, { status: true, message: 'venzy-proxy alive' });
 
-    // 1. YT SHORTS
+    // ===== 1. YT SHORTS =====
     if (tool === 'yt-shorts') {
       if (!target) return json(res, { status: false, message: 'url required' }, 400);
       const r = await fetch(`https://api.ikyyxd.my.id/download/yt-shorts?url=${encodeURIComponent(target)}`);
       return json(res, await r.json());
     }
 
-    // 2. CAPCUT
+    // ===== 2. CAPCUT =====
     if (tool === 'capcut') {
       if (!target) return json(res, { status: false, message: 'url required' }, 400);
       const r = await fetch(`https://api.ikyyxd.my.id/download/capcut?url=${encodeURIComponent(target)}`);
       return json(res, await r.json());
     }
 
-    // 3. SNACKVIDEO
+    // ===== 3. SNACKVIDEO =====
     if (tool === 'snackvideo') {
       if (!target) return json(res, { status: false, message: 'url required' }, 400);
       const r = await fetch(`https://api.siputzx.my.id/api/d/snackvideo?url=${encodeURIComponent(target)}`);
       return json(res, await r.json());
     }
 
-    // 4. PINTEREST SEARCH
+    // ===== 4. PINTEREST SEARCH =====
     if (tool === 'pinterest') {
       if (!query) return json(res, { status: false, message: 'query required' }, 400);
       const r = await fetch(`https://api.siputzx.my.id/api/s/pinterest?query=${encodeURIComponent(query)}&type=image`);
       return json(res, await r.json());
     }
 
-    // 5. TIKTOK MULTI VERSI
+    // ===== 5. TIKTOK MULTI VERSI =====
     if (tool === 'tiktok') {
       if (!target) return json(res, { status: false, message: 'url required' }, 400);
 
@@ -91,7 +102,7 @@ export default async function handler(req, res) {
       return json(res, { status: false, message: 'versi tidak dikenal' }, 400);
     }
 
-    // 6. TWITTER / X
+    // ===== 6. TWITTER / X =====
     if (tool === 'twitter') {
       if (!target) return json(res, { status: false, message: 'url required' }, 400);
 
@@ -173,7 +184,7 @@ export default async function handler(req, res) {
       return json(res, result);
     }
 
-    // 7. SPOTIFY SEARCH (iTunes)
+    // ===== 7. SPOTIFY SEARCH (iTunes) =====
     if (tool === 'spotify-search') {
       if (!query) return json(res, { status: false, message: 'query required' }, 400);
       const r = await fetch(`https://itunes.apple.com/search?term=${encodeURIComponent(query)}&media=music&limit=10`);
@@ -189,7 +200,7 @@ export default async function handler(req, res) {
       return json(res, { status: true, results: list });
     }
 
-    // 8. SPOTIFY DOWNLOAD
+    // ===== 8. SPOTIFY DOWNLOAD =====
     if (tool === 'spotify-download') {
       const title = url.searchParams.get('title') || '';
       const artist = url.searchParams.get('artist') || '';
@@ -242,14 +253,14 @@ export default async function handler(req, res) {
       });
     }
 
-    // 9. JADI HITAM
+    // ===== 9. JADI HITAM =====
     if (tool === 'jadihitam') {
       if (!target) return json(res, { status: false, message: 'url required' }, 400);
       const r = await fetch(`https://api.ikyyxd.my.id/edit/jadihitam?url=${encodeURIComponent(target)}`);
       return json(res, await r.json());
     }
 
-    // 10. UPLOAD GAMBAR KE CDN
+    // ===== 10. UPLOAD GAMBAR KE CDN =====
     if (tool === 'upload') {
       if (req.method !== 'POST') return json(res, { status: false, message: 'POST only' }, 405);
 
@@ -278,6 +289,49 @@ export default async function handler(req, res) {
         body: upstreamForm,
       });
       return json(res, await up.json());
+    }
+
+    // ===== 11. AMPV3 SEND MAGIC LINK =====
+    if (tool === 'ampv3-send') {
+      if (req.method !== 'POST') return json(res, { status: false, message: 'POST only' }, 405);
+
+      const chunks = [];
+      for await (const chunk of req) chunks.push(chunk);
+      let body = {};
+      try { body = JSON.parse(Buffer.concat(chunks).toString('utf8')); } catch {}
+
+      const email = body.email || url.searchParams.get('email') || '';
+      if (!email || !email.includes('@')) return json(res, { status: false, message: 'email valid required' }, 400);
+
+      const r = await fetch(`${SATRIAM_BASE}/api/satriam/send-link`, {
+        method: 'POST',
+        headers: SATRIAM_HEADERS,
+        body: JSON.stringify({ email }),
+      });
+      return json(res, await r.json());
+    }
+
+    // ===== 12. AMPV3 VERIFY MAGIC LINK =====
+    if (tool === 'ampv3-verify') {
+      if (req.method !== 'POST') return json(res, { status: false, message: 'POST only' }, 405);
+
+      const chunks = [];
+      for await (const chunk of req) chunks.push(chunk);
+      let body = {};
+      try { body = JSON.parse(Buffer.concat(chunks).toString('utf8')); } catch {}
+
+      const email = body.email || '';
+      const magicLink = body.magicLink || '';
+      if (!email || !magicLink || !magicLink.startsWith('http')) {
+        return json(res, { status: false, message: 'email & magicLink valid required' }, 400);
+      }
+
+      const r = await fetch(`${SATRIAM_BASE}/api/satriam/verify-link`, {
+        method: 'POST',
+        headers: SATRIAM_HEADERS,
+        body: JSON.stringify({ email, magicLink }),
+      });
+      return json(res, await r.json());
     }
 
     return json(res, { status: false, message: `tool '${tool}' tidak dikenal` }, 404);
